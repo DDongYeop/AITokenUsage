@@ -66,6 +66,9 @@
   <data name="StatusLastGoodValue" xml:space="preserve">
     <value>마지막 정상 값</value>
   </data>
+  <data name="WindowNotStarted" xml:space="preserve">
+    <value>사용 시 시작</value>
+  </data>
   <data name="ResetSoon" xml:space="preserve">
     <value>곧 리셋</value>
   </data>

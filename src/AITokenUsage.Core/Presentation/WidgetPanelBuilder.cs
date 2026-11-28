@@ -75,6 +75,7 @@ public static class WidgetPanelBuilder
     {
         ArgumentNullException.ThrowIfNull(meter);
 
+        meter = MeterWindow.AsOf(meter, now);
         Severity severity = SeverityRules.Effective(meter);
         if (meter.TextOverride is { } text)
         {
@@ -89,7 +90,9 @@ public static class WidgetPanelBuilder
             MeterFormatter.ValueText(meter, mode),
             severity,
             dimmed,
-            CompactDurationFormatter.Format(meter.ResetsAt, now));
+            MeterWindow.IsNotStarted(meter)
+                ? MeterWindow.CompactNotStartedText
+                : CompactDurationFormatter.Format(meter.ResetsAt, now));
     }
 
     private static bool ReplacesSecondLine(ProviderStatus status) => status is

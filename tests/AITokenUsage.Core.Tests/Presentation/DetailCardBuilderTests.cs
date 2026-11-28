@@ -118,12 +118,13 @@ public class DetailCardBuilderTests
     }
 
     [Fact]
-    public void Build_PastReset_SaysResetSoon()
+    public void Build_PastReset_ShowsAFreshWindow()
     {
         DetailCardModel card = DetailCardBuilder.Build(
-            View(Ok("claude", Meter("session", "5h", 99, Now.AddMinutes(-2)))), ValueMode.Used, Now, Kst);
+            View(Ok("claude", Meter("session", "5h", 99, Now.AddMinutes(-2)) with { StartsOnUse = true })), ValueMode.Used, Now, Kst);
 
-        Assert.Equal("곧 리셋", card.Rows[0].ResetText);
-        Assert.Equal(Severity.Critical, card.Rows[0].Severity);
+        Assert.Equal("0%", card.Rows[0].Value);
+        Assert.Equal("사용 시 시작", card.Rows[0].ResetText);
+        Assert.Equal(Severity.Normal, card.Rows[0].Severity);
     }
 }

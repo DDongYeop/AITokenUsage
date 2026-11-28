@@ -192,12 +192,12 @@ public static partial class ClaudeUsageParser
         LimitRow? row = rows.Find(r => r.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase));
         if (row is not null)
         {
-            meters.Add(new UsageMeter(key, shortLabel, longLabel, row.Percent, row.ResetsAt, row.Severity));
+            meters.Add(new UsageMeter(key, shortLabel, longLabel, row.Percent, row.ResetsAt, row.Severity, StartsOnUse: true));
             usedKeys.Add(key);
         }
         else if (ReadWindow(root, legacyWindowName) is { } window)
         {
-            meters.Add(new UsageMeter(key, shortLabel, longLabel, window.Utilization, window.ResetsAt));
+            meters.Add(new UsageMeter(key, shortLabel, longLabel, window.Utilization, window.ResetsAt, StartsOnUse: true));
             usedKeys.Add(key);
         }
     }
@@ -222,7 +222,8 @@ public static partial class ClaudeUsageParser
             string.Format(CultureInfo.CurrentCulture, Strings.ClaudeScopedLongFormat, name),
             percent,
             resetsAt,
-            severity));
+            severity,
+            StartsOnUse: true));
     }
 
     private static List<LimitRow> ReadLimitRows(JsonElement root)

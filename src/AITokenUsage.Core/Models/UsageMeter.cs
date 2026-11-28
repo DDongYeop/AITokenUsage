@@ -8,6 +8,7 @@ namespace AITokenUsage.Core.Models;
 /// <param name="ResetsAt">When the window resets, if known.</param>
 /// <param name="ServerSeverity">Severity reported by the provider, if any.</param>
 /// <param name="TextOverride">Text-only line such as "↻ 11/1" or "12 크레딧 사용".</param>
+/// <param name="StartsOnUse">The window opens on first use, so a missing ResetsAt means "not started yet" (Claude).</param>
 public sealed record UsageMeter(
     string Key,
     string ShortLabel,
@@ -15,4 +16,5 @@ public sealed record UsageMeter(
     double? UsedPercent,
     DateTimeOffset? ResetsAt,
     Severity? ServerSeverity = null,
-    string? TextOverride = null);
+    string? TextOverride = null,
+    bool StartsOnUse = false);

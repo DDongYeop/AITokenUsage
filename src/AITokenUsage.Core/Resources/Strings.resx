@@ -66,6 +66,9 @@
   <data name="StatusLastGoodValue" xml:space="preserve">
     <value>Last good value</value>
   </data>
+  <data name="WindowNotStarted" xml:space="preserve">
+    <value>Starts on first use</value>
+  </data>
   <data name="ResetSoon" xml:space="preserve">
     <value>Resets soon</value>
   </data>

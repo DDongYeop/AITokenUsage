@@ -1,4 +1,5 @@
 using AITokenUsage.Core.Models;
+using AITokenUsage.Core.Resources;
 using AITokenUsage.Core.Settings;
 using AITokenUsage.Core.Util;
 
@@ -43,6 +44,7 @@ public static class DetailCardBuilder
         ArgumentNullException.ThrowIfNull(meter);
         ArgumentNullException.ThrowIfNull(formatter);
 
+        meter = MeterWindow.AsOf(meter, now);
         Severity severity = SeverityRules.Effective(meter);
 
         if (meter.TextOverride is { } text)
@@ -51,7 +53,9 @@ public static class DetailCardBuilder
             return new CardRow(meter.LongLabel, null, text, date, severity, true, dimmed);
         }
 
-        string reset = meter.ResetsAt is { } resetsAt ? formatter.FormatRelative(resetsAt, now) : "";
+        string reset = meter.ResetsAt is { } resetsAt
+            ? formatter.FormatRelative(resetsAt, now)
+            : MeterWindow.IsNotStarted(meter) ? Strings.WindowNotStarted : "";
         return new CardRow(
             meter.LongLabel,
             MeterFormatter.BarFraction(meter, mode),

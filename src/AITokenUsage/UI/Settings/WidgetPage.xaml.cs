@@ -3,6 +3,7 @@ using AITokenUsage.Core.Models;
 using AITokenUsage.Core.Presentation;
 using AITokenUsage.Core.Settings;
 using AITokenUsage.Resources;
+using AITokenUsage.Taskbar;
 using Microsoft.Win32;
 
 namespace AITokenUsage.UI.Settings;
@@ -90,7 +91,11 @@ public partial class WidgetPage : SettingsPage
         {
             if (MonitorBox.SelectedItem is MonitorChoice choice)
             {
-                Update(s => s.MonitorDeviceName = choice.DeviceName);
+                Update(s =>
+                {
+                    s.MonitorDeviceName = choice.DeviceName;
+                    s.MonitorId = choice.StableId;
+                });
             }
         };
         PlacementBox.SelectionChanged += (_, _) =>
@@ -204,12 +209,11 @@ public partial class WidgetPage : SettingsPage
 
     private void LoadMonitors()
     {
-        MonitorDescriptor[] monitors = System.Windows.Forms.Screen.AllScreens
-            .Select(s => new MonitorDescriptor(s.DeviceName, s.Bounds.Left, s.Bounds.Top, s.Bounds.Width, s.Bounds.Height, s.Primary))
-            .ToArray();
-        IReadOnlyList<MonitorChoice> choices = MonitorChoices.Build(monitors, Host.Settings.MonitorDeviceName);
+        MonitorDescriptor[] monitors = MonitorEnumerator.GetAll();
+        AppSettings settings = Host.Settings;
+        IReadOnlyList<MonitorChoice> choices = MonitorChoices.Build(monitors, settings.MonitorDeviceName, settings.MonitorId);
         MonitorBox.ItemsSource = choices;
-        MonitorBox.SelectedIndex = MonitorChoices.IndexOf(choices, Host.Settings.MonitorDeviceName);
+        MonitorBox.SelectedIndex = MonitorChoices.IndexOf(choices, settings.MonitorDeviceName, settings.MonitorId);
     }
 
     /// <summary>Raised on a SystemEvents thread: rebuild the monitor list on the UI thread without applying anything.</summary>

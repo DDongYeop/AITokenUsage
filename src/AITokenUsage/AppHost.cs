@@ -161,11 +161,42 @@ public sealed class AppHost : IAsyncDisposable
             }
         });
         QueueAccountSweep();
+        BackfillMonitorId();
         _ = Task.Run(LogTaskbarDiagnostics);
         Log.Info($"diagnostics: theme taskbarLight={Theme.IsTaskbarLight} appLight={Theme.IsAppLight}");
         Taskbar = new TaskbarHost(() => new WidgetWindow(new WidgetViewModel(this, Theme)), this, Shell);
         Taskbar.Start();
         Log.Info("app host started");
+    }
+
+    /// <summary>
+    /// A monitor chosen before 1.5.2 was saved only as \\.\DISPLAYn, which Windows can renumber after a reboot. While
+    /// that name is still connected, store the monitor's stable id too, so the next reboot finds the same monitor.
+    /// </summary>
+    private void BackfillMonitorId()
+    {
+        try
+        {
+            if (Settings.MonitorDeviceName is null || Settings.MonitorId is not null)
+            {
+                return;
+            }
+
+            string? id = MonitorSelection.BackfillId(Settings.MonitorDeviceName, Settings.MonitorId, MonitorEnumerator.GetAll());
+            if (id is null)
+            {
+                return;
+            }
+
+            Settings.MonitorId = id;
+            AppSettings snapshot = Settings.Clone();
+            QueueBackground(() => SettingsStore.Save(snapshot));
+            Log.Info($"monitor selection: stored the stable id of {Settings.MonitorDeviceName}");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("monitor selection: could not store the stable monitor id", ex);
+        }
     }
 
     /// <summary>

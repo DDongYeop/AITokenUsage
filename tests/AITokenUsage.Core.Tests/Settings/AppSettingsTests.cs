@@ -182,6 +182,7 @@ public class AppSettingsTests
             ValueMode = (ValueMode)(-1),
             TextColor = (TextColorMode)9,
             MonitorDeviceName = "   ",
+            MonitorId = " ",
         };
 
         settings.Normalize();
@@ -191,6 +192,7 @@ public class AppSettingsTests
         Assert.Equal(ValueMode.Used, settings.ValueMode);
         Assert.Equal(TextColorMode.Auto, settings.TextColor);
         Assert.Null(settings.MonitorDeviceName);
+        Assert.Null(settings.MonitorId);
     }
 
     [Fact]
@@ -235,6 +237,7 @@ public class AppSettingsTests
             PauseOnHover = false,
             SkipUnavailable = false,
             MonitorDeviceName = @"\\.\DISPLAY2",
+            MonitorId = @"\\?\DISPLAY#DEL41B4#5&1&0&UID1#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
             Placement = WidgetPlacement.BeforeTray,
             ValueMode = ValueMode.Remaining,
             TextColor = TextColorMode.Light,
@@ -245,6 +248,7 @@ public class AppSettingsTests
 
         AppSettings clone = original.Clone();
 
+        Assert.Equal(original.MonitorId, clone.MonitorId);
         Assert.NotSame(original, clone);
         Assert.NotSame(original.Providers, clone.Providers);
         Assert.Equal(original.Providers.Count, clone.Providers.Count);

@@ -133,6 +133,61 @@ internal static unsafe partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetMonitorInfo(nint monitor, ref MONITORINFOEXW info);
 
+    public const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x00000001;
+    public const uint DISPLAY_DEVICE_ACTIVE = 0x00000001;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DISPLAY_DEVICEW
+    {
+        public uint cb;
+        public fixed char DeviceName[32];
+        public fixed char DeviceString[128];
+        public uint StateFlags;
+        public fixed char DeviceID[128];
+        public fixed char DeviceKey[128];
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EnumDisplayDevices(string? device, uint devNum, ref DISPLAY_DEVICEW displayDevice, uint flags);
+
+    /// <summary>
+    /// Device interface path (\\?\DISPLAY#DEL41B4#5&amp;...#{e6f07b5f-...}) of the active monitor on a GDI display such
+    /// as \\.\DISPLAY2. Unlike the DISPLAYn name it stays the same across reboots. null when it cannot be read.
+    /// </summary>
+    public static string? TryGetMonitorInterfaceId(string displayDeviceName)
+    {
+        if (string.IsNullOrEmpty(displayDeviceName))
+        {
+            return null;
+        }
+
+        string? fallback = null;
+        for (uint i = 0; i < 16; i++)
+        {
+            var device = new DISPLAY_DEVICEW { cb = (uint)sizeof(DISPLAY_DEVICEW) };
+            if (!EnumDisplayDevices(displayDeviceName, i, ref device, EDD_GET_DEVICE_INTERFACE_NAME))
+            {
+                break;
+            }
+
+            string id = new(device.DeviceID);
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                continue;
+            }
+
+            if ((device.StateFlags & DISPLAY_DEVICE_ACTIVE) != 0)
+            {
+                return id;
+            }
+
+            fallback ??= id;
+        }
+
+        return fallback;
+    }
+
     [LibraryImport("user32.dll", SetLastError = true)]
     public static partial nint SetParent(nint child, nint newParent);
 

@@ -30,7 +30,14 @@ public sealed class AppSettings
     public bool SkipUnavailable { get; set; } = true;
 
     /// <summary>null = primary monitor; otherwise a device name such as @"\\.\DISPLAY2".</summary>
+    /// <remarks>Windows can renumber DISPLAYn across reboots, so <see cref="MonitorId"/> wins when it is known.</remarks>
     public string? MonitorDeviceName { get; set; }
+
+    /// <summary>
+    /// Stable monitor device interface path (EnumDisplayDevices + EDD_GET_DEVICE_INTERFACE_NAME) of the selected monitor;
+    /// null for the primary monitor or a selection saved before 1.5.2.
+    /// </summary>
+    public string? MonitorId { get; set; }
 
     public WidgetPlacement Placement { get; set; } = WidgetPlacement.LeftEdge;
 
@@ -120,6 +127,11 @@ public sealed class AppSettings
             MonitorDeviceName = null;
         }
 
+        if (string.IsNullOrWhiteSpace(MonitorId))
+        {
+            MonitorId = null;
+        }
+
         return this;
     }
 
@@ -138,6 +150,7 @@ public sealed class AppSettings
         PauseOnHover = PauseOnHover,
         SkipUnavailable = SkipUnavailable,
         MonitorDeviceName = MonitorDeviceName,
+        MonitorId = MonitorId,
         Placement = Placement,
         ValueMode = ValueMode,
         ProviderIconStyle = ProviderIconStyle,

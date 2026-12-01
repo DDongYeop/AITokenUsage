@@ -155,7 +155,7 @@ public sealed class TaskbarHost : IDisposable
                 return;
             }
 
-            string? device = _host.Settings.MonitorDeviceName;
+            string? device = MonitorEnumerator.ResolveSelected(_host.Settings);
             _requestedDevice = device;
             (TaskbarInfo? taskbar, string? fallback) = await Task.Run(() => LocateTaskbar(device));
             if (generation != _generation || _disposed)
@@ -711,10 +711,17 @@ public sealed class TaskbarHost : IDisposable
             return; // a (re)creation or another check is already in progress
         }
 
-        string? device = _requestedDevice;
         _selectionCheckRunning = true;
         try
         {
+            // DISPLAYn names can be reassigned while running (display change, wake): follow the selected monitor's id.
+            string? device = MonitorEnumerator.ResolveSelected(_host.Settings);
+            if (!string.Equals(device, _requestedDevice, StringComparison.OrdinalIgnoreCase))
+            {
+                RequestRecreate($"selected monitor is now {device ?? "primary"} ({trigger})", RecreateDelay);
+                return;
+            }
+
             (TaskbarInfo? found, _) = await Task.Run(() => LocateTaskbar(device));
             if (generation != _generation || _disposed || !ReferenceEquals(current, _taskbar))
             {
@@ -793,7 +800,7 @@ public sealed class TaskbarHost : IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
-        if (!string.Equals(_host.Settings.MonitorDeviceName, _requestedDevice, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(MonitorEnumerator.ResolveSelected(_host.Settings), _requestedDevice, StringComparison.OrdinalIgnoreCase))
         {
             RequestRecreate("monitor setting changed", TimeSpan.Zero);
             return;

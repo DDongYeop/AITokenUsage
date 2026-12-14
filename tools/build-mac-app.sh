@@ -5,7 +5,13 @@
 #   tools/build-mac-app.sh x64        # Intel build (osx-x64 / x86_64)
 #
 # Needs the .NET 10 SDK (dotnet on PATH or in ~/.dotnet) and Xcode command line tools (swift).
-# The app is ad-hoc signed, not notarized: the first launch needs right-click → Open (see README).
+#
+# Signing (see README "배포용 서명과 공증"):
+#   - A "Developer ID Application" certificate in the keychain is used automatically, with the hardened runtime.
+#     If the notarytool profile in NOTARY_PROFILE (default: AITokenUsage) exists, the app is notarized and stapled,
+#     so it opens on other Macs without a Gatekeeper warning.
+#   - SIGN_IDENTITY="Apple Development" (or any identity) forces a certificate, e.g. to test the hardened runtime.
+#   - SIGN_IDENTITY=- or no certificate: ad-hoc signed; the first launch on another Mac needs right-click → Open.
 set -euo pipefail
 trap 'echo "build failed at line $LINENO" >&2' ERR
 
@@ -59,15 +65,48 @@ if sips -s format png "$ROOT/src/AITokenUsage/Assets/AppIcon.ico" --out "$WORK/i
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" || echo "   (icon skipped)"
 fi
 
-echo "==> ad-hoc sign"
-# No hardened runtime: the .NET JIT would need extra entitlements, and ad-hoc builds are not notarized anyway.
-codesign --force --sign - "$APP/Contents/Resources/agent/aitokenusage-agent"
-codesign --force --sign - "$APP"
+# The first "Developer ID Application" identity, unless SIGN_IDENTITY says otherwise; "-" = ad-hoc.
+IDENTITY="${SIGN_IDENTITY:-}"
+if [[ -z "$IDENTITY" ]]; then
+  IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+    | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -n 1)"
+  IDENTITY="${IDENTITY:--}"
+fi
+
+if [[ "$IDENTITY" == "-" ]]; then
+  echo "==> ad-hoc sign (no Developer ID Application certificate)"
+  codesign --force --sign - "$APP/Contents/Resources/agent/aitokenusage-agent"
+  codesign --force --sign - "$APP"
+else
+  echo "==> sign with \"$IDENTITY\" (hardened runtime)"
+  # Inside out: the agent (with the .NET JIT exceptions), then the bundle.
+  codesign --force --timestamp --options runtime \
+    --entitlements "$ROOT/mac/agent.entitlements" \
+    --sign "$IDENTITY" "$APP/Contents/Resources/agent/aitokenusage-agent"
+  codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP"
+  codesign --verify --deep --strict "$APP"
+fi
 
 rm -rf "$WORK"
 ZIP="$OUT/AITokenUsage-$VERSION-macOS-$SWIFT_ARCH.zip"
 rm -f "$ZIP"
 (cd "$OUT" && ditto -c -k --keepParent AITokenUsage.app "$(basename "$ZIP")")
+
+NOTARY_PROFILE="${NOTARY_PROFILE:-AITokenUsage}"
+if [[ "$IDENTITY" == "Developer ID Application:"* ]]; then
+  if xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    echo "==> notarize (notarytool profile \"$NOTARY_PROFILE\"; usually a few minutes)"
+    xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$APP"
+    # Re-zip so the download carries the stapled ticket (opens offline too).
+    rm -f "$ZIP"
+    (cd "$OUT" && ditto -c -k --keepParent AITokenUsage.app "$(basename "$ZIP")")
+    spctl --assess --type execute -vv "$APP"
+  else
+    echo "==> notarization skipped: no notarytool profile \"$NOTARY_PROFILE\"" >&2
+    echo "    xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <Apple ID> --team-id <팀 ID>" >&2
+  fi
+fi
 
 echo "==> done"
 echo "    $APP"

@@ -75,9 +75,26 @@ tools/build-mac-app.sh x64      # Intel Mac용
 open dist/mac/AITokenUsage.app
 ```
 
-`dist/mac/AITokenUsage.app`과 배포용 zip이 만들어집니다. 앱은 ad-hoc 서명만 되어 있어(공증 안 됨) 다른 Mac에서 처음 열 때 경고가 나옵니다. macOS 15 이상은 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**, macOS 13·14는 **우클릭 → 열기**로 엽니다(또는 `xattr -dr com.apple.quarantine AITokenUsage.app`). 응용 프로그램 폴더로 옮겨 두면 **로그인 시 자동 실행**을 켤 수 있습니다.
+`dist/mac/AITokenUsage.app`과 배포용 zip이 만들어집니다. 키체인에 **Developer ID Application** 인증서가 있으면 그 인증서로 서명하고, 공증 프로필도 있으면 공증까지 해서 다른 Mac에서도 경고 없이 열립니다(아래 "배포용 서명과 공증"). 인증서가 없으면 ad-hoc 서명만 되어 다른 Mac에서 처음 열 때 경고가 나옵니다. macOS 15 이상은 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**, macOS 13·14는 **우클릭 → 열기**로 엽니다(또는 `xattr -dr com.apple.quarantine AITokenUsage.app`). 응용 프로그램 폴더로 옮겨 두면 **로그인 시 자동 실행**을 켤 수 있습니다.
 
 - 구조: Swift 메뉴 막대 앱(`mac/`)이 앱 안에 들어 있는 .NET 에이전트(`src/AITokenUsage.Agent`)를 실행합니다. 에이전트는 Windows 앱과 같은 `AITokenUsage.Core`로 사용량을 조회해 JSON 줄로 넘깁니다.
+
+### 배포용 서명과 공증 (Apple Developer Program)
+
+한 번만 준비합니다.
+
+1. **Developer ID Application 인증서**: Xcode → Settings → Accounts → 팀 선택 → Manage Certificates → `+` → **Developer ID Application**. (또는 developer.apple.com → Certificates에서 만들어 내려받은 `.cer`을 더블클릭해 키체인에 넣습니다.) `security find-identity -v -p codesigning`에 `Developer ID Application: …`이 보이면 됩니다.
+2. **공증 자격 증명**: appleid.apple.com → 로그인 및 보안 → 앱 암호에서 암호를 만든 뒤, 터미널에서 한 번 실행합니다. 암호는 키체인에 저장됩니다.
+
+   ```bash
+   xcrun notarytool store-credentials AITokenUsage --apple-id <Apple ID 이메일> --team-id <팀 ID>
+   ```
+
+이후에는 `tools/build-mac-app.sh`만 실행하면 Developer ID 서명(Hardened Runtime) → 공증 → 티켓 스테이플 → zip까지 자동으로 합니다. 공증은 보통 몇 분 걸립니다.
+
+- 다른 프로필 이름: `NOTARY_PROFILE=이름 tools/build-mac-app.sh`
+- 인증서를 직접 지정(예: 개발용 인증서로 Hardened Runtime만 시험): `SIGN_IDENTITY="Apple Development" tools/build-mac-app.sh`
+- .NET 에이전트에 필요한 Hardened Runtime 예외(JIT 등)는 `mac/agent.entitlements`에 있습니다.
 - 터미널에서 바로 확인: `dist/mac/AITokenUsage.app/Contents/Resources/agent/aitokenusage-agent --once`
 - 저장 위치: 설정·캐시는 `~/Library/Application Support/AITokenUsage`, 로그는 `~/Library/Logs/AITokenUsage`.
 
